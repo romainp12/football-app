@@ -1,0 +1,36 @@
+version: "3.8"
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: football-mongo
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - football-net
+
+  backend:
+    build: ./backend
+    container_name: football-backend
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/football
+    depends_on:
+      - mongo
+    networks:
+      - football-net
+
+  frontend:
+    build: ./frontend
+    container_name: football-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - football-net
+
+volumes:
+  mongo-data:
+
+networks:
+  football-net:

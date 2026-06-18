@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Football Stats</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #0a0a1a; color: #fff; min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #1a6b1a, #2ecc40);
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.8rem; }
+    header span { font-size: 2rem; }
+
+    main { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+
+    h2 { margin-bottom: 20px; color: #2ecc40; border-bottom: 2px solid #2ecc40; padding-bottom: 8px; }
+
+    table { width: 100%; border-collapse: collapse; background: #111827; border-radius: 12px; overflow: hidden; }
+    th { background: #1a6b1a; padding: 14px 16px; text-align: left; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+    td { padding: 14px 16px; border-bottom: 1px solid #1f2937; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #1f2937; }
+
+    .goals-badge {
+      background: #2ecc40;
+      color: #000;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+    }
+
+    .rank { color: #888; font-weight: bold; }
+    .rank-1 { color: gold; }
+    .rank-2 { color: silver; }
+    .rank-3 { color: #cd7f32; }
+
+    .form-card {
+      background: #111827;
+      border-radius: 12px;
+      padding: 24px;
+      margin-top: 40px;
+    }
+    .form-card h2 { margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    input {
+      width: 100%;
+      padding: 10px 14px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+    }
+    input::placeholder { color: #6b7280; }
+    button {
+      margin-top: 12px;
+      padding: 12px 28px;
+      background: #2ecc40;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #27ae60; }
+
+    .delete-btn {
+      background: none;
+      color: #e74c3c;
+      border: none;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 4px 8px;
+      margin: 0;
+    }
+    .delete-btn:hover { color: #ff6b6b; }
+
+    .status { padding: 8px 0; font-size: 0.9rem; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <header>
+    <span>⚽</span>
+    <h1>Football Stats — Top Buteurs</h1>
+  </header>
+
+  <main>
+    <h2>Classement des buteurs</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Joueur</th>
+          <th>Club</th>
+          <th>Poste</th>
+          <th>Buts</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="players-body">
+        <tr><td colspan="6" style="text-align:center;color:#6b7280">Chargement...</td></tr>
+      </tbody>
+    </table>
+
+    <div class="form-card">
+      <h2>Ajouter un joueur</h2>
+      <div class="form-grid">
+        <input id="name" type="text" placeholder="Nom du joueur" />
+        <input id="team" type="text" placeholder="Club" />
+        <input id="position" type="text" placeholder="Poste" />
+        <input id="goals" type="number" placeholder="Buts" min="0" />
+      </div>
+      <button onclick="addPlayer()">Ajouter</button>
+      <p class="status" id="status"></p>
+    </div>
+  </main>
+
+  <script>
+    const API = "/api";
+
+    async function loadPlayers() {
+      try {
+        const res = await fetch(`${API}/players`);
+        const players = await res.json();
+        const tbody = document.getElementById("players-body");
+        if (players.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280">Aucun joueur</td></tr>';
+          return;
+        }
+        tbody.innerHTML = players.map((p, i) => `
+          <tr>
+            <td class="rank rank-${i+1}">${i + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.team}</td>
+            <td>${p.position}</td>
+            <td><span class="goals-badge">${p.goals}</span></td>
+            <td><button class="delete-btn" onclick="deletePlayer('${p._id}')">✕</button></td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        document.getElementById("players-body").innerHTML =
+          '<tr><td colspan="6" style="text-align:center;color:#e74c3c">Erreur de connexion à l\'API</td></tr>';
+      }
+    }
+
+    async function addPlayer() {
+      const name = document.getElementById("name").value.trim();
+      const team = document.getElementById("team").value.trim();
+      const position = document.getElementById("position").value.trim();
+      const goals = parseInt(document.getElementById("goals").value);
+
+      if (!name || !team || !position || isNaN(goals)) {
+        document.getElementById("status").textContent = "Remplis tous les champs.";
+        return;
+      }
+
+      await fetch(`${API}/players`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, team, position, goals }),
+      });
+
+      ["name", "team", "position", "goals"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("status").textContent = "Joueur ajouté !";
+      setTimeout(() => document.getElementById("status").textContent = "", 2000);
+      loadPlayers();
+    }
+
+    async function deletePlayer(id) {
+      await fetch(`${API}/players/${id}`, { method: "DELETE" });
+      loadPlayers();
+    }
+
+    loadPlayers();
+  </script>
+</body>
+</html>
